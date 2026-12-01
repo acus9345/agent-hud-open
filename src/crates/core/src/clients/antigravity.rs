@@ -53,10 +53,16 @@ pub(crate) fn read(
     let stage = cursor["stage"].as_i64().unwrap_or(0);
     let after = cursor["after"].as_i64().unwrap_or(i64::MIN);
     let mut marks = Marks::of(cursor);
+    let mut tx = (stage != 2 || cursor.is_null())
+        .then(|| ledger.unchecked_transaction())
+        .transpose()?;
     if cursor.is_null() {
         staging::clear_stale_proto_identity(ledger, &path_text, generation)?;
     }
     if stage == 1 && !sql_tables(client)?.contains("steps") {
+        if let Some(tx) = tx.take() {
+            tx.commit()?;
+        }
         return Ok(Page {
             records: vec![],
             cursor: Some(marks.cursor(2, marks.turns_from)),
@@ -230,6 +236,9 @@ pub(crate) fn read(
             updated: None,
             duration_ms: turn.duration_ms,
         });
+    }
+    if let Some(tx) = tx.take() {
+        tx.commit()?;
     }
     if stage == 2
         && seen < PAGE

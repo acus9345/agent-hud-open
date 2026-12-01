@@ -277,6 +277,7 @@ pub(super) fn stamp(path: &Path, source: &'static str, metadata: &fs::Metadata) 
             .chain(if super::source_db::accepts(path, source) {
                 fs::metadata(format!("{}-wal", path.to_string_lossy()))
                     .ok()
+                    .filter(|m| m.len() > 0)
                     .and_then(|m| m.modified().ok())
             } else {
                 None

@@ -75,6 +75,9 @@ pub(super) fn read(
     let stage = cursor["stage"].as_i64().unwrap_or(0);
     let after = cursor["after"].as_u64().unwrap_or(0);
     let emitted = cursor["emitted"].as_i64().unwrap_or(-1);
+    let mut tx = (stage == 0 || cursor.is_null())
+        .then(|| db.unchecked_transaction())
+        .transpose()?;
     if cursor.is_null() {
         staging::clear_stale_log_staging(db, &path_text, g)?;
     }
@@ -119,6 +122,9 @@ pub(super) fn read(
             Some(&offset.to_string()),
             Some(&emitted.to_string()),
         )?;
+        if let Some(tx) = tx.take() {
+            tx.commit()?;
+        }
         if !eof {
             return Ok(Page {
                 records: vec![],
@@ -128,6 +134,9 @@ pub(super) fn read(
         }
         (emitted, offset)
     } else {
+        if let Some(tx) = tx.take() {
+            tx.commit()?;
+        }
         (
             cursor["after"].as_i64().unwrap_or(emitted),
             cursor["byte_offset"].as_u64().unwrap_or(0),

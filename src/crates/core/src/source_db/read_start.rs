@@ -1,9 +1,9 @@
 //! Where a read of a client's database or session file begins: where the
 //! last read stopped, a grown file's new part, or the start of a new file.
-use super::reader_version;
+use super::{is_sqlite_source, reader_version};
 use crate::{log_files::FileStamp, source_batches, AgentHudCore, Log, PARSER_VERSION};
 use serde_json::json;
-use std::{path::Path, time::SystemTime};
+use std::{fs, path::Path, time::SystemTime};
 
 impl AgentHudCore {
     /// The file's cursor log a read of `path` goes on with: the last read's,
@@ -42,10 +42,30 @@ impl AgentHudCore {
                 || old.reader_version != reader_version
                 || old.gone
         });
-        let can_grow_incrementally = !continuing
-            && previous.as_ref().is_some_and(|old| {
+        // SQLite WAL checkpoints truncate `-wal` back to 0, shrinking
+        // `stamp.length` (`db + wal`) even when the database only grew.
+        // Compare the main `.db` file length when known so a checkpoint does
+        // not discard the watermark and re-read the whole database from row 0.
+        let sqlite = is_sqlite_source(path, stamp.source);
+        let db_length = sqlite
+            .then(|| fs::metadata(path).ok().map(|m| m.len()))
+            .flatten();
+        let not_shrunk = previous.as_ref().is_some_and(|old| {
+            if let (Some(now_db), Some(old_db)) = (
+                db_length,
+                stored
+                    .as_ref()
+                    .and_then(|log| log.source_state["dbLength"].as_u64()),
+            ) {
+                now_db >= old_db
+            } else {
                 stamp.length >= old.length
-                    && old.parser_version == PARSER_VERSION
+            }
+        });
+        let can_grow_incrementally = !continuing
+            && not_shrunk
+            && previous.as_ref().is_some_and(|old| {
+                old.parser_version == PARSER_VERSION
                     && old.reader_version == reader_version
                     && !old.gone
             });

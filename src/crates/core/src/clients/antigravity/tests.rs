@@ -172,3 +172,52 @@ fn annotation_titles_decode_escaped_utf8_and_skip_other_title_words() {
         Some("你好 世界")
     );
 }
+
+#[test]
+fn wal_checkpoint_shrinking_combined_size_resumes_from_watermark() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("antigravity");
+    fs::create_dir_all(root.join("conversations")).unwrap();
+    let db_path = root.join("conversations/c1.db");
+    let client = conversation(&db_path, 1..1201);
+    client.pragma_update(None, "journal_mode", "WAL").unwrap();
+    let mut core = AgentHudCore::new(
+        vec![SourceRoot {
+            path: root.clone(),
+            provider: "antigravity",
+        }],
+        temp.path().join("hud"),
+    );
+    let drain = |core: &mut AgentHudCore| -> (usize, Value) {
+        let mut passes = 0;
+        let mut snapshot = Value::Null;
+        while passes == 0 || !core.reads.pending.is_empty() {
+            assert!(passes < 30, "the read did not finish");
+            snapshot = core.request("snapshot", json!({})).unwrap();
+            passes += 1;
+        }
+        (passes, snapshot)
+    };
+    let (initial_passes, snapshot) = drain(&mut core);
+    assert_eq!(initial_passes, 9);
+    assert_eq!(snapshot["totals"]["total"], 1200 * 11);
+
+    // Grow the WAL with new calls, then index them.
+    add(&client, 1201..1203);
+    core.file_changes(None);
+    let (grow_passes, snapshot) = drain(&mut core);
+    assert_eq!(grow_passes, 3);
+    assert_eq!(snapshot["totals"]["total"], 1202 * 11);
+
+    // Truncate the WAL via checkpoint so `db + wal` shrinks, then add 1 call.
+    // The reader must resume from the tail watermark (3 passes), not re-read
+    // the entire 1203-row database from row 0 (9 passes).
+    client
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+        .unwrap();
+    add(&client, 1203..1204);
+    core.file_changes(None);
+    let (after_ckpt_passes, snapshot) = drain(&mut core);
+    assert_eq!(after_ckpt_passes, 3);
+    assert_eq!(snapshot["totals"]["total"], 1203 * 11);
+}

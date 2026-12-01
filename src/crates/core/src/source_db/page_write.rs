@@ -97,8 +97,10 @@ impl AgentHudCore {
             .commit()
             .map_err(|_| "Could not commit client database page")?;
 
-        for (mut log, _, _, bytes) in encoded {
+        for (mut log, head, _, bytes) in encoded {
+            let path = log.path.clone();
             log.meter_events.clear();
+            self.logs.insert(path, head);
             self.parser_cache.insert(log, bytes);
         }
         Ok(())

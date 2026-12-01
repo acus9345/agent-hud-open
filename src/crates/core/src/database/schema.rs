@@ -21,6 +21,7 @@ pub(crate) fn schema(db: &Connection) -> rusqlite::Result<()> {
     // SQLite keeps that size after checkpointing unless a limit is set.
     db.execute_batch(
         "PRAGMA journal_mode=WAL;
+        PRAGMA synchronous=NORMAL;
         PRAGMA journal_size_limit=16777216;
         CREATE TABLE IF NOT EXISTS ingestion_logs(
             path TEXT PRIMARY KEY,

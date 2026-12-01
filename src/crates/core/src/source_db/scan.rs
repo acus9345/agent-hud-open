@@ -250,10 +250,17 @@ impl AgentHudCore {
         };
         let complete = page.cursor.is_none() && !dirty;
         checkpoint.source_state["restart"] = json!(page.cursor.is_none() && !complete && !resume);
+        if super::is_sqlite_source(path, stamp.source) {
+            if let Ok(meta) = std::fs::metadata(path) {
+                checkpoint.source_state["dbLength"] = json!(meta.len());
+            }
+        }
         checkpoint.offset = if complete { stamp.length } else { 0 };
         checkpoint.length = stamp.length;
         checkpoint.modified = stamp.modified;
 
+        let checkpoint_only = logs.is_empty() && superseded.is_empty() && mappings.is_empty();
+        let checkpoint_path = checkpoint.path.to_string_lossy().into_owned();
         self.write_database_page(
             logs,
             checkpoint,
@@ -262,7 +269,11 @@ impl AgentHudCore {
             mappings,
             budget,
         )?;
-        self.sync_from_database()?;
+        if checkpoint_only {
+            self.sync_holding(&[checkpoint_path.as_str()])?;
+        } else {
+            self.sync_from_database()?;
+        }
         if complete {
             self.reads.pending.remove(path);
             self.reads.forced.remove(path);
