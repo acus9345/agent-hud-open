@@ -57,20 +57,47 @@ impl AgentHudCore {
         self.reads.listing.note_changes(paths);
     }
 
+    /// Consumes a due Grok Bot poll, queuing its roster file for a forced read.
+    /// Must run in both `look()` and `scan()`, because `next_pass_due()` wakes
+    /// the collector directly into a pass (`scan`) without calling `look()`.
+    pub(crate) fn take_due_bot_poll(&mut self) -> bool {
+        let due = self
+            .reads
+            .bot_poll
+            .as_ref()
+            .is_some_and(|(at, _)| Utc::now().timestamp_millis() >= *at);
+        if due {
+            if let Some((_, path)) = self.reads.bot_poll.take() {
+                self.reads.pending.insert(path.clone());
+                self.reads.forced.insert(path);
+            }
+        }
+        due
+    }
+
+    pub(crate) fn queue_changed_and_due(&mut self) {
+        for path in &self.reads.listing.changed {
+            if self
+                .reads
+                .listing
+                .files
+                .get(path)
+                .is_some_and(|file| super::needs_read(self.logs.get(path), file))
+            {
+                self.reads.pending.insert(path.clone());
+            }
+        }
+        self.take_due_bot_poll();
+    }
+
     /// The cheap half of collection, between passes: a stat-only look at the
     /// logs clients hold open, whose writes can reach the watcher late, and at
     /// Claude Desktop's session files. Reads no log; true when a pass is due.
     pub fn look(&mut self) -> bool {
         let active = self.active_logs();
         let mut due = self.reads.listing.stale(&self.provider_roots, &active);
-        if let Some((at, _)) = &self.reads.bot_poll {
-            if Utc::now().timestamp_millis() >= *at {
-                if let Some((_, path)) = self.reads.bot_poll.take() {
-                    self.reads.pending.insert(path.clone());
-                    self.reads.forced.insert(path);
-                    due = true;
-                }
-            }
+        if self.take_due_bot_poll() {
+            due = true;
         }
         if due {
             // The pass rechecks the logs held open at once and reads them.

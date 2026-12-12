@@ -610,6 +610,18 @@ fn grok_bot_session_works_while_a_message_has_no_reply_and_idles_once_answered()
     // While it works the roster is looked at again, every 10 seconds.
     assert!(backend.reads.bot_poll.is_some());
     assert!(!backend.look());
+    // A pass woken directly by `next_pass_due()` (without `look()`) must still
+    // consume the due `bot_poll` instead of leaving it in the past forever.
+    backend.reads.bot_poll.as_mut().unwrap().0 = 0;
+    backend.request("snapshot", json!({})).unwrap();
+    assert!(
+        backend
+            .reads
+            .bot_poll
+            .as_ref()
+            .is_some_and(|(at, _)| *at > chrono::Utc::now().timestamp_millis()),
+        "due bot_poll must advance after a direct pass"
+    );
     backend.reads.bot_poll.as_mut().unwrap().0 = 0;
     assert!(backend.look());
     assert!(backend.reads.bot_poll.is_none());

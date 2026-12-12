@@ -51,7 +51,8 @@ pub(super) fn run(
             let now = Instant::now();
             let reading = *changed & DATA != 0 || indexing;
             let read_due = read_at + SPACING;
-            if (reading && read_due <= now) || pass_at.is_some_and(|at| at <= now) {
+            let spaced_pass_at = pass_at.map(|at| at.max(read_due));
+            if (reading && read_due <= now) || spaced_pass_at.is_some_and(|at| at <= now) {
                 break Turn::Pass;
             }
             if *changed & REQUEST != 0 || due_at.is_some_and(|at| at <= now) {
@@ -68,7 +69,7 @@ pub(super) fn run(
                 reading.then_some(read_due),
                 reminder_at,
                 due_at,
-                pass_at,
+                spaced_pass_at,
             ]
             .into_iter()
             .flatten()
