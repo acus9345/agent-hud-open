@@ -27,6 +27,18 @@ fn query_screen(screen_id: &str) -> String {
 /// rest takes, so a starting HUD never covers the screen.
 const STARTING_DEPTH: f64 = 192.0;
 
+/// Applies the low/normal webview memory target only when it transitions.
+pub(super) fn apply_memory_target(
+    window: &tauri::WebviewWindow,
+    state: &mut HudState,
+    low: bool,
+) {
+    if state.memory_low != Some(low) {
+        state.memory_low = Some(low);
+        host::set_memory_target(window, low);
+    }
+}
+
 /// Shows, places or hides a screen's HUD window, creating it on first use.
 /// Never on the UI thread: Windows WebView2 creation can deadlock there.
 pub(super) fn configure_display(
@@ -81,6 +93,7 @@ pub(super) fn configure(
             release_text_focus(&window, state)?;
             host::sync_wheel_capture(app, &window, &owner.screen_id, false, &[], None);
             apply_ignore_cursor(&window, state, true, true)?;
+            apply_memory_target(&window, state, true);
             window.hide().map_err(|error| error.to_string())?;
         }
         crate::activity::set(app, &owner.label, false);
@@ -112,7 +125,9 @@ pub(super) fn configure(
         Some(STARTING_DEPTH)
     };
     let depth = asked
-        .filter(|_| state.drag.is_none() && host::WINDOW_FOLLOWS_DEPTH)
+        .filter(|_| {
+            !keep_drag && state.drag.is_none() && host::window_follows_depth(config.edge)
+        })
         .map(|depth| (depth * scale).round().max(1.0) as u32);
     let frame = depth_frame(canvas_frame, config.edge, depth);
     let offset = (
@@ -215,6 +230,15 @@ pub(super) fn configure(
         }
     };
     apply_ignore_cursor(&window, state, ignore, !keep_drag)?;
+    if state.depth_asked {
+        apply_memory_target(
+            &window,
+            state,
+            !keep_drag && state.drag.is_none() && state.depth.is_some(),
+        );
+    } else if keep_drag || state.drag.is_some() {
+        apply_memory_target(&window, state, false);
+    }
     Ok(())
 }
 

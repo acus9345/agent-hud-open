@@ -82,7 +82,7 @@ pub(crate) fn build(
     app: &tauri::AppHandle,
     builder: WebviewWindowBuilder<'_, tauri::Wry, tauri::AppHandle>,
 ) -> Result<WebviewWindow, String> {
-    let window = builder
+    let window = crate::shell::webview_args(builder)
         .initialization_script(script(app))
         .visible(false)
         .build()

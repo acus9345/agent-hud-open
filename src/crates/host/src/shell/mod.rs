@@ -5,6 +5,7 @@
 //!   windows_changed(app)      Settings or Statistics was closed or hidden
 //!   reopened(event)           the user asked for the app again (Dock click)
 //!   toolbar_chrome(b)         a toolbar in the title bar (Statistics, markup)
+//!   webview_args(b)           shared engine flags for every webview window
 //!   pointer_monitor(app)      the screen under the pointer
 //!   system_languages()       the system's languages, before any setting is read
 //!   alert(title, body, ok)    a blocking message, before the app starts
@@ -21,5 +22,6 @@ mod host;
 mod host;
 pub(crate) use host::{
     alert, clip_shortcut, install, pointer_monitor, prepare, reopened, set_window_border, shutdown,
-    system_languages, toolbar_chrome, window_opened, windows_changed, CLIP_SHORTCUT, CUSTOM_CHROME,
+    system_languages, toolbar_chrome, webview_args, window_opened, windows_changed, CLIP_SHORTCUT,
+    CUSTOM_CHROME,
 };

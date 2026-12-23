@@ -186,6 +186,7 @@ fn hide(app: &tauri::AppHandle, owner: &Shared, reason: &str) -> Option<Duration
         let wait = state.page.lose(Instant::now())?;
         eprintln!("Agent HUD page {reason}; reloading in {} s", wait.as_secs());
         if let Some(window) = app.get_webview_window(&owner.label) {
+            state.memory_low = None;
             let _ = release_text_focus(&window, &mut state);
             let _ = apply_ignore_cursor(&window, &mut state, true, true);
             if let Err(error) = window.hide() {

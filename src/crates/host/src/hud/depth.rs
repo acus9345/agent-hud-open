@@ -3,7 +3,10 @@
 //! starts to open the panel, for the whole canvas, before the panel grows.
 use std::sync::PoisonError;
 
-use super::{configure, emit_geometry, host, owner_for_window, resolve_display, HudWindows};
+use super::{
+    apply_memory_target, configure, emit_geometry, host, owner_for_window, resolve_display,
+    HudWindows,
+};
 
 /// `depth` in points from the window's edge; None for the whole canvas.
 #[tauri::command]
@@ -30,16 +33,17 @@ pub async fn hud_set_depth(
         }
         state.depth = depth;
         state.depth_asked = true;
-        if !host::WINDOW_FOLLOWS_DEPTH {
-            // The window already has its whole canvas, whatever is asked.
-            return Ok(());
-        }
         // A hidden HUD, a page being reloaded or a drag in progress takes the
         // depth at its next configuration.
         let Some(config) = state.config.clone().filter(|config| config.visible) else {
             return Ok(());
         };
         if state.drag.is_some() || state.page.lost {
+            return Ok(());
+        }
+        apply_memory_target(&window, &mut state, depth.is_some());
+        if !host::window_follows_depth(config.edge) {
+            // The window already has its whole canvas, whatever is asked.
             return Ok(());
         }
         let before = state.geometry.as_ref().map(|geometry| geometry.canvas);

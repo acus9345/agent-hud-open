@@ -33,7 +33,11 @@ pub(super) const DOCK_IN_WORK_AREA: bool = false;
 /// resizable a fixed size (minimum and maximum the same in its size hints),
 /// so a shallower frame only moved it. Hanging from the right or bottom edge
 /// it then lay partly off the screen with the HUD out of sight, since 0.6.5.
-pub(super) const WINDOW_FOLLOWS_DEPTH: bool = false;
+pub(super) fn window_follows_depth(_edge: super::Edge) -> bool {
+    false
+}
+
+pub(super) fn set_memory_target(_window: &tauri::WebviewWindow, _low: bool) {}
 
 /// Whether the compositor offers layer-shell; learned on the GTK thread when
 /// the first HUD is placed.

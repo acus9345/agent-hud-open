@@ -191,6 +191,7 @@ impl AgentHudCore {
             return;
         }
         self.statistics.revision = self.statistics.revision.wrapping_add(1);
+        self.statistics.cache.clear();
         let logs = self.select();
         let earlier = earlier_segments(&logs);
         let mut totals = Usage::default();

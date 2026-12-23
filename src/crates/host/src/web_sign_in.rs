@@ -108,9 +108,12 @@ fn popups(
         let Ok(blank) = "about:blank".parse() else {
             return NewWindowResponse::Deny;
         };
-        let built =
-            tauri::WebviewWindowBuilder::new(&app, &label, tauri::WebviewUrl::External(blank))
-                .title(url.host_str().unwrap_or_default())
+        let built = crate::shell::webview_args(tauri::WebviewWindowBuilder::new(
+            &app,
+            &label,
+            tauri::WebviewUrl::External(blank),
+        ))
+        .title(url.host_str().unwrap_or_default())
                 // The size of the sign-in window, unless the page asks for one.
                 .inner_size(480.0, 760.0)
                 .min_inner_size(380.0, 520.0)
@@ -185,8 +188,12 @@ pub(crate) async fn web_sign_in(
     let identity = identity();
     let presented = identity.clone();
     let built = tauri::async_runtime::spawn_blocking(move || {
-        tauri::WebviewWindowBuilder::new(&handle, &label, tauri::WebviewUrl::External(url))
-            .title(format!("{name} — {}", handle.package_info().name))
+        crate::shell::webview_args(tauri::WebviewWindowBuilder::new(
+            &handle,
+            &label,
+            tauri::WebviewUrl::External(url),
+        ))
+        .title(format!("{name} — {}", handle.package_info().name))
             .inner_size(480.0, 760.0)
             .min_inner_size(380.0, 520.0)
             .center()

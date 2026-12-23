@@ -5,9 +5,14 @@
 use serde::Serialize;
 use std::{
     collections::HashMap,
-    sync::{Mutex, PoisonError},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex, PoisonError,
+    },
 };
 use tauri::{Emitter, Manager};
+
+static SNAPSHOT_REV: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Default)]
 pub(crate) struct WindowActivity(Mutex<HashMap<String, bool>>);
@@ -109,11 +114,12 @@ pub(crate) fn publish<S: Serialize + ?Sized>(app: &tauri::AppHandle, event: &str
         _ => false,
     };
     if event == "hud:snapshot" {
-        // Tauri injects event payloads as JavaScript source. A full session
-        // object literal makes WebKit compile a large syntax tree every pass.
-        // Transfer JSON as a string and decode data once in the subscriber.
-        let json = serde_json::to_string(value).expect("a snapshot is JSON");
-        let _ = app.emit_filter("hud:snapshot-json", json, filter);
+        // Tauri injects event payloads as JavaScript source via ExecuteScript.
+        // Passing a full snapshot on every pass makes V8/WebKit compile and
+        // cache hundreds of kilobytes of fresh JS source; emit only a revision
+        // so active pages pull the latest snapshot over the IPC protocol.
+        let revision = SNAPSHOT_REV.fetch_add(1, Ordering::Relaxed) + 1;
+        let _ = app.emit_filter("hud:snapshot-rev", revision, filter);
     } else {
         let _ = app.emit_filter(event, value, filter);
     }

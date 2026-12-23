@@ -85,13 +85,13 @@ pub fn capture(app: &tauri::AppHandle, params: Value) -> Result<Value, String> {
             if let Some(old) = handle.get_webview_window("hud-picture") {
                 old.destroy().map_err(|e| e.to_string())?;
             }
-            WebviewWindowBuilder::new(
+            crate::shell::webview_args(WebviewWindowBuilder::new(
                 &handle,
                 "hud-picture",
                 WebviewUrl::App(
                     format!("index.html?surface=picture&pictureId={request_id}").into(),
                 ),
-            )
+            ))
             .title("HUD picture")
             .inner_size(800., 1400.)
             .visible(false)

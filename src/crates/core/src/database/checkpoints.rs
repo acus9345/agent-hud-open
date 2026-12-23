@@ -10,8 +10,8 @@ mod log_head;
 
 pub(crate) use log_head::LogHead;
 
-const CACHE_LOGS: usize = 24;
-const CACHE_BYTES: usize = 24 * 1024 * 1024;
+const CACHE_LOGS: usize = 8;
+const CACHE_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Default)]
 pub(crate) struct ParserCache {

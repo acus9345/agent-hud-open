@@ -11,7 +11,7 @@ pub(super) fn panel_builder<'a>(
     label: &str,
     url: WebviewUrl,
 ) -> WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
-    WebviewWindowBuilder::new(app, label, url)
+    crate::shell::webview_args(WebviewWindowBuilder::new(app, label, url))
 }
 
 /// Sizes, positions and shows the window at `frame` (physical pixels); show()

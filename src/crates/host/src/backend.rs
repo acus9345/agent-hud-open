@@ -12,6 +12,7 @@ pub(crate) struct Backend {
     pub(crate) runtime: Runtime,
     pub(crate) snapshot: Option<Arc<Value>>,
     pub(crate) latest_snapshot: Arc<RwLock<Option<Arc<Value>>>>,
+    pub(crate) latest_error: Arc<RwLock<Option<String>>>,
     /// The display preferences' revision the cached snapshot was projected
     /// with; a pass after they change renders again even if Core has nothing new.
     pub(crate) projected: Option<u64>,
@@ -33,6 +34,12 @@ impl Backend {
                 tools.configure(tools::channel_wanted(&value["settings"]));
         }
         let recovered = self.error.take().is_some();
+        if recovered {
+            *self
+                .latest_error
+                .write()
+                .unwrap_or_else(PoisonError::into_inner) = None;
+        }
         let changed = self
             .snapshot
             .as_ref()
@@ -69,6 +76,10 @@ impl Backend {
     /// and the windows and the menu bar get only the time.
     pub(crate) fn keep_snapshot(&mut self, app: &tauri::AppHandle) {
         if self.error.take().is_some() {
+            *self
+                .latest_error
+                .write()
+                .unwrap_or_else(PoisonError::into_inner) = None;
             self.publish_snapshot(app);
         } else if let Some(snapshot) = &self.snapshot {
             coordinator::snapshot(app, snapshot, false);
@@ -110,6 +121,10 @@ impl Backend {
                     && self.error.as_ref() != Some(&error)
                 {
                     self.error = Some(error.clone());
+                    *self
+                        .latest_error
+                        .write()
+                        .unwrap_or_else(PoisonError::into_inner) = Some(error.clone());
                     activity::publish(app, "hud:snapshot-error", &Value::String(error.clone()));
                 }
                 Err(error)
@@ -151,14 +166,16 @@ impl serde::Serialize for CachedSnapshot {
 pub(crate) async fn cached_snapshot(
     service: tauri::State<'_, Service>,
 ) -> Result<CachedSnapshot, String> {
-    let backend = Arc::clone(&service.backend);
-    tauri::async_runtime::spawn_blocking(move || {
-        let backend = backend.lock().unwrap_or_else(PoisonError::into_inner);
-        CachedSnapshot {
-            snapshot: backend.snapshot.clone(),
-            error: backend.error.clone(),
-        }
+    Ok(CachedSnapshot {
+        snapshot: service
+            .latest_snapshot
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone(),
+        error: service
+            .latest_error
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone(),
     })
-    .await
-    .map_err(|error| format!("Snapshot reader failed: {error}"))
 }

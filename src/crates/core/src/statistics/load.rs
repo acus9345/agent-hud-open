@@ -13,6 +13,13 @@ pub(crate) struct Cache {
     pub(super) responses: VecDeque<(String, Value)>,
 }
 
+impl Cache {
+    pub(crate) fn clear(&mut self) {
+        self.data = None;
+        self.responses.clear();
+    }
+}
+
 /// The ledger at one revision from `from` on: its buckets and its calls with
 /// no model, and its re-cached prompts as far back as a query has needed.
 pub(super) struct Data {

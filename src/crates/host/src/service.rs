@@ -13,6 +13,7 @@ mod collector;
 pub(crate) struct Service {
     pub(crate) backend: Arc<Mutex<Backend>>,
     pub(crate) latest_snapshot: Arc<RwLock<Option<Arc<serde_json::Value>>>>,
+    pub(crate) latest_error: Arc<RwLock<Option<String>>>,
     pub(crate) stopped: Arc<AtomicBool>,
     pub(crate) wake: Arc<(Mutex<u8>, Condvar)>,
     pub(crate) hooks: Arc<Mutex<agent_hud_runtime::hooks::Hooks>>,
@@ -56,10 +57,12 @@ impl Service {
         let request_wake = Arc::clone(&wake);
         runtime.set_request_waker(Arc::new(move || wake_collector(&request_wake, REQUEST)));
         let latest_snapshot = Arc::new(RwLock::new(None));
+        let latest_error = Arc::new(RwLock::new(None));
         let backend = Arc::new(Mutex::new(Backend {
             runtime,
             snapshot: None,
             latest_snapshot: Arc::clone(&latest_snapshot),
+            latest_error: Arc::clone(&latest_error),
             projected: None,
             error: None,
             tools: None,
@@ -175,6 +178,7 @@ impl Service {
         Ok(Self {
             backend,
             latest_snapshot,
+            latest_error,
             stopped,
             wake,
             hooks,

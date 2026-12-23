@@ -81,6 +81,18 @@ pub(crate) fn pointer_monitor(app: &tauri::AppHandle) -> Option<tauri::Monitor> 
 
 pub(crate) const CUSTOM_CHROME: bool = true;
 
+/// Browser flags shared by every WebView2 window in this process so all
+/// windows share one environment without ERROR_INVALID_STATE. Keeps wry's
+/// defaults and bounds V8 old-space growth on high-RAM hosts.
+const WEBVIEW_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --js-flags=--max-old-space-size=160";
+
+pub(crate) fn webview_args<'a>(
+    builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
+) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {
+    builder.additional_browser_args(WEBVIEW_ARGS)
+}
+
 pub(crate) fn toolbar_chrome<'a>(
     builder: tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle>,
 ) -> tauri::WebviewWindowBuilder<'a, tauri::Wry, tauri::AppHandle> {

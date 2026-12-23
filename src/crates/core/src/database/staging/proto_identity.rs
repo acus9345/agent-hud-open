@@ -2,6 +2,11 @@
 
 use rusqlite::{params, Connection};
 
+pub(crate) fn clear_proto_identity(db: &Connection, path: &str) -> rusqlite::Result<()> {
+    db.execute("DELETE FROM source_proto_identity WHERE path=?1", [path])?;
+    Ok(())
+}
+
 pub(crate) fn clear_stale_proto_identity(
     db: &Connection,
     path: &str,

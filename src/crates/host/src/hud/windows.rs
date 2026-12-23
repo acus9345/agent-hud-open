@@ -12,7 +12,7 @@ mod page;
 #[path = "windows/wheel.rs"]
 mod wheel;
 pub(super) use displays::{measure_screens, screen};
-pub(super) use page::watch_page;
+pub(super) use page::{set_memory_target, watch_page};
 pub(super) use wheel::{shutdown_wheel_capture, sync_wheel_capture};
 
 /// Windows reports global physical desktop pixels, with a per-window DPI scale.
@@ -21,12 +21,13 @@ pub(super) const COORDINATE_SPACE: &str = "monitor-scaled-physical-top-left";
 /// The taskbar is a topmost window too: whichever was clicked last draws on top,
 /// so an edge HUD rests beside it, inside the work area, never under it.
 pub(super) const DOCK_IN_WORK_AREA: bool = true;
-/// The window keeps its whole canvas. One hanging from the right or bottom
-/// edge grows by moving its top-left corner, and Windows shows the old
-/// picture at the new corner until WebView2 has drawn again: the HUD jumped
-/// aside as its panel began to open and blinked once it had closed (Open
-/// #129). A transparent window hides nothing of the windows under it here.
-pub(super) const WINDOW_FOLLOWS_DEPTH: bool = false;
+/// Top and left edges anchor their top-left corner at `(canvas.x, canvas.y)`
+/// (`displays.rs:depth_frame`), so shrinking or growing them never moves the
+/// window origin and avoids the jump/blink of right and bottom edges (Open
+/// #129) while cutting the resting GPU compositor surface dramatically.
+pub(super) fn window_follows_depth(edge: super::Edge) -> bool {
+    matches!(edge, super::Edge::Top | super::Edge::Left)
+}
 
 pub(super) fn native_drag() -> bool {
     true

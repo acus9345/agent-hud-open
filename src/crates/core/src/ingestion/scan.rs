@@ -130,20 +130,16 @@ impl AgentHudCore {
             head.gone = true;
             let now_ms = self.next_timestamp_ms();
             if let Some(database) = &self.database {
+                let path_str = path.to_string_lossy();
                 let result = serde_json::to_string(&head).ok().and_then(|encoded| {
-                    checkpoints::update_head(
-                        database,
-                        path.to_string_lossy().as_ref(),
-                        &encoded,
-                        now_ms,
-                    )
-                    .ok()
+                    checkpoints::update_head(database, path_str.as_ref(), &encoded, now_ms).ok()
                 });
                 if result.is_none() {
                     errors.push("Removed transcript checkpoint update failed".into());
                     self.reads.listing.note_changes(None);
                     continue;
                 }
+                let _ = crate::database::staging::clear_proto_identity(database, path_str.as_ref());
             }
             self.reads.pending.remove(path);
             self.reads.forced.remove(path);

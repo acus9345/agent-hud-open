@@ -10,6 +10,8 @@ mod family;
 
 pub(crate) use family::Family;
 
+const SESSION_ROWS_LIMIT: usize = 256;
+
 /// The sub-agents with calls in a turn, for the session page's timeline: each
 /// one's log (the calls' `log`), name and type, the log that started it, when
 /// it began and was last heard from, and whether it still runs. Claude Code
@@ -213,6 +215,9 @@ impl AgentHudCore {
             // A failed read is not kept; the next page tries again.
             Err(_) => return Value::Null,
         };
+        if rows.len() >= SESSION_ROWS_LIMIT && !rows.contains_key(&own.path) {
+            rows.clear();
+        }
         rows.insert(own.path.clone(), (key, value.clone()));
         value
     }

@@ -67,28 +67,53 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
   useEffect(() => {
     if (demo === null || ownsPolling || !active) return;
     let disposed = false;
-    let revision = 0;
-    const receive = (value: Snapshot) => {
-      if (disposed) return;
-      revision += 1;
-      setSnapshot(value);
-      setLoading(false);
-      setError(null);
+    let pulling = false;
+    let dirty = false;
+    const pull = async () => {
+      if (pulling) {
+        dirty = true;
+        return;
+      }
+      pulling = true;
+      try {
+        do {
+          dirty = false;
+          const cached = await invoke<{
+            snapshot: Snapshot | null;
+            error: string | null;
+          }>("cached_snapshot");
+          if (disposed) return;
+          if (cached.snapshot) {
+            setSnapshot(cached.snapshot);
+          }
+          setError(cached.error);
+          if (cached.snapshot || cached.error) setLoading(false);
+        } while (dirty && !disposed);
+      } catch (failure) {
+        if (!disposed) {
+          setError(String(failure));
+          setLoading(false);
+        }
+      } finally {
+        pulling = false;
+      }
     };
     const target = {
       kind: "WebviewWindow" as const,
       label: getCurrentWebviewWindow().label,
     };
-    const subscription = listen<string>(
-      "hud:snapshot-json",
-      ({ payload }) => receive(JSON.parse(payload) as Snapshot),
+    const subscription = listen<number>(
+      "hud:snapshot-rev",
+      () => {
+        void pull();
+      },
       { target },
     );
     const failures = listen<string>(
       "hud:snapshot-error",
       ({ payload }) => {
         if (!disposed) {
-          revision += 1;
+          if (pulling) dirty = true;
           setError(payload);
           setLoading(false);
         }
@@ -96,20 +121,8 @@ export function useHUD({ active = true }: { active?: boolean } = {}) {
       { target },
     );
     void Promise.all([subscription, failures])
-      .then(async () => {
-        if (disposed) return;
-        const before = revision;
-        const cached = await invoke<{
-          snapshot: Snapshot | null;
-          error: string | null;
-        }>("cached_snapshot");
-        if (!disposed && before === revision) {
-          if (cached.snapshot) {
-            receive(cached.snapshot);
-          }
-          setError(cached.error);
-          if (cached.snapshot || cached.error) setLoading(false);
-        }
+      .then(() => {
+        if (!disposed) void pull();
       })
       .catch((failure) => {
         if (!disposed) {

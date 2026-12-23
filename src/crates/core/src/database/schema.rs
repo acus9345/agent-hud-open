@@ -23,6 +23,9 @@ pub(crate) fn schema(db: &Connection) -> rusqlite::Result<()> {
         "PRAGMA journal_mode=WAL;
         PRAGMA synchronous=NORMAL;
         PRAGMA journal_size_limit=16777216;
+        PRAGMA cache_size=-2000;
+        PRAGMA mmap_size=0;
+        PRAGMA wal_autocheckpoint=1000;
         CREATE TABLE IF NOT EXISTS ingestion_logs(
             path TEXT PRIMARY KEY,
             payload TEXT NOT NULL,

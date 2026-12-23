@@ -5,15 +5,34 @@ use super::super::recovery::PageEvent;
 use std::sync::Arc;
 use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, COREWEBVIEW2_PROCESS_FAILED_KIND,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
     },
     NavigationCompletedEventHandler, ProcessFailedEventHandler,
 };
-use windows::core::BOOL;
+use windows::core::{Interface, BOOL};
 
 type OnEvent = Arc<dyn Fn(PageEvent) + Send + Sync>;
+
+pub(in crate::hud) fn set_memory_target(window: &tauri::WebviewWindow, low: bool) {
+    let _ = window.with_webview(move |platform| {
+        if let Ok(webview) = unsafe { platform.controller().CoreWebView2() } {
+            if let Ok(v19) = webview.cast::<ICoreWebView2_19>() {
+                let level = if low {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                } else {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                };
+                unsafe {
+                    let _ = v19.SetMemoryUsageTargetLevel(level);
+                }
+            }
+        }
+    });
+}
 
 pub(in crate::hud) fn watch_page(
     window: &tauri::WebviewWindow,

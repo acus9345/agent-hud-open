@@ -6,8 +6,8 @@ use rusqlite::{params, Connection};
 mod proto_identity;
 
 pub(crate) use proto_identity::{
-    clear_stale_proto_identity, proto_first_response_idx, proto_unique_label_model,
-    proto_unique_step_time, upsert_proto_identity,
+    clear_proto_identity, clear_stale_proto_identity, proto_first_response_idx,
+    proto_unique_label_model, proto_unique_step_time, upsert_proto_identity,
 };
 
 pub(crate) fn put_log_context(

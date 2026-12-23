@@ -27,8 +27,9 @@ mod worker;
 //   GLOBAL_POINTS, COORDINATE_SPACE      how the pointer and geometry are expressed
 //   DOCK_IN_WORK_AREA                    whether an edge HUD keeps clear of the
 //                                          system's own bars (the work area)
-//   WINDOW_FOLLOWS_DEPTH                 whether the window shrinks to the depth the
-//                                          page asks for, or keeps its whole canvas
+//   window_follows_depth                 whether the window shrinks to the depth the
+//                                          page asks for on `edge`, or keeps its canvas
+//   set_memory_target                    hint the webview to trim memory while idle
 //   native_drag                          whether an edge drag can follow the button
 //   fixed_canvas                         whether the canvas stays put while a drag
 //                                          previews another edge or offset
@@ -58,7 +59,7 @@ mod host;
 #[path = "linux.rs"]
 mod host;
 
-use configure::{configure, configure_display, emit_geometry};
+use configure::{apply_memory_target, configure, configure_display, emit_geometry};
 pub use depth::hud_set_depth;
 pub(super) use depth::*;
 pub(super) use displays::*;
@@ -100,6 +101,8 @@ struct HudState {
     depth: Option<f64>,
     /// Whether the page has asked for a depth yet.
     depth_asked: bool,
+    /// Last memory-target level applied to this HUD window (low vs normal).
+    memory_low: Option<bool>,
     /// Where the window's top-left lies in the canvas, in points.
     window_offset: (f64, f64),
     pointer: Option<HudPointer>,
